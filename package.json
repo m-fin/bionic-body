@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Dev tooling only. The published site is plain HTML, CSS, and JavaScript with no dependencies.",
   "scripts": {
-    "test": "node tests/validate-data.mjs && node --test tests/view.test.mjs",
+    "test": "node tests/validate-data.mjs && node --test tests/view.test.mjs tests/check-sources.test.mjs tests/validate-data.test.mjs",
     "a11y": "node tests/a11y.mjs"
   },
   "devDependencies": {

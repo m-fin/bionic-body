@@ -1,4 +1,4 @@
-// Pure tracker view logic: query string, slugs, filter, and sort.
+// Pure tracker view logic: query string, slugs, filter, sort, and source freshness.
 // No DOM, so Node tests and the page share one implementation.
 
 const MAX_QUERY = 200;
@@ -23,6 +23,43 @@ const SORTS = {
   'level-asc': 'level-asc',
   name: 'name',
 };
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function daysInMonth(year, month) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+// Newest known source date. A month in a year is newer than a year-only date in
+// that same year, and a later year beats both. Year-only dates stay as the year
+// so the card does not invent a month.
+export function latestSource(sources) {
+  if (!Array.isArray(sources)) return null;
+  let best = null;
+  let bestKey = '';
+  for (const source of sources) {
+    const text = String(source?.date ?? '');
+    const match = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(text);
+    if (!match) continue;
+    const year = Number(match[1]);
+    const month = match[2] == null ? null : Number(match[2]);
+    const day = match[3] == null ? null : Number(match[3]);
+    if (month != null && (month < 1 || month > 12)) continue;
+    if (day != null && (month == null || day < 1 || day > daysInMonth(year, month))) continue;
+    const key = [
+      String(year).padStart(4, '0'),
+      month == null ? '00' : String(month).padStart(2, '0'),
+      day == null ? '00' : String(day).padStart(2, '0'),
+    ].join('-');
+    if (key <= bestKey) continue;
+    bestKey = key;
+    best = {
+      label: month == null ? String(year) : `${MONTHS[month - 1]} ${year}`,
+      datetime: text,
+    };
+  }
+  return best;
+}
 
 export function slugify(name) {
   return String(name ?? '')
@@ -99,6 +136,7 @@ export function serializeView(view = {}) {
 // "url" or "level" do not match every entry.
 export function searchText(entry, levels = {}) {
   const sources = Array.isArray(entry.sources) ? entry.sources.map((source) => source.label) : [];
+  const latest = latestSource(entry.sources);
   return [
     entry.system,
     entry.type,
@@ -109,6 +147,7 @@ export function searchText(entry, levels = {}) {
     levels?.[entry.level],
     entry.aboveNeck ? 'above the neck' : '',
     ...sources,
+    latest ? `latest source ${latest.label}` : '',
   ].join(' ').toLowerCase();
 }
 

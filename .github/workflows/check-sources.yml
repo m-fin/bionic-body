@@ -1,0 +1,19 @@
+name: Check sources
+on:
+  schedule:
+    # Mondays 12:00 UTC. Not on pull requests: a blocked or slow site should not fail review.
+    - cron: '0 12 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check source URLs
+        run: node tools/check-sources.mjs
