@@ -7,9 +7,9 @@ Live site: https://m-fin.github.io/bionic-body/
 ## What's here
 
 - **[Deck](https://m-fin.github.io/bionic-body/deck/)** (`deck/index.html`): a slide deck making the case for longevity through replacement: fixing cells, bionic parts available today, what's coming next, and the people and projects pushing it forward.
-- **[Tracker](https://m-fin.github.io/bionic-body/tracker/)** (`tracker/`): rates 16 body systems from 0 to 5 on how close a real replacement is, from 0 (idea) to 5 (routine clinical use). Each entry lists an example device, its status, the main bottleneck, and dated sources. You can sort, filter by readiness level, and search.
+- **[Tracker](https://m-fin.github.io/bionic-body/tracker/)** (`tracker/`): rates 16 body systems from 0 to 5 on how close a real replacement is, from 0 (idea) to 5 (routine clinical use). Each entry lists an example device, its status, the main bottleneck, and dated sources. Each card shows a **Latest source** line with the month and year of its newest source, or just the year when that source has no month. You can sort, filter by readiness level, and search.
 
-The tracker data lives in `tracker/data.json`, so updating a score or adding a source is a one-file change. Run `node tests/validate-data.mjs` after editing it: it checks every entry has a 0–5 level, the card fields, and at least one dated https source (CI runs that check and the view tests on pull requests).
+The tracker data lives in `tracker/data.json`, so updating a score or adding a source is a one-file change. Run `node tests/validate-data.mjs` after editing it: it checks every entry has a 0–5 level, the card fields, and at least one dated https source. A source date has to be a real calendar date and not in the future, and the same URL cannot appear twice on one entry. CI runs that check, the view tests, and the source-check unit tests on pull requests. The network check stays off pull requests.
 
 ## Sharing a view
 
@@ -29,10 +29,22 @@ Tracker data and view logic need no install. From the repo root:
 
 ```sh
 node tests/validate-data.mjs
-node --test tests/view.test.mjs
+node --test tests/view.test.mjs tests/check-sources.test.mjs tests/validate-data.test.mjs
 ```
 
-`validate-data.mjs` checks `tracker/data.json`. `view.test.mjs` checks shared-view query strings, slug uniqueness across `data.json`, and filter/sort. CI runs both on pull requests.
+`npm test` runs the same checks. `validate-data.mjs` checks `tracker/data.json`, including duplicate source URLs on one entry and source dates that are malformed or in the future. `view.test.mjs` checks shared-view query strings, slug uniqueness across `data.json`, filter/sort, and the Latest source line. `check-sources.test.mjs` checks URL collection and how a response is classified. CI runs these on pull requests (`.github/workflows/check-data.yml`).
+
+### Source links
+
+From the repo root:
+
+```sh
+node tools/check-sources.mjs
+```
+
+That requests every source URL in `tracker/data.json`. It tries HEAD, then GET when the server answers 405, 403, or 501, and follows redirects. The table marks each link OK, redirected, warning, or broken. The process exits with an error only for a hard failure: HTTP 404, HTTP 410, or a DNS failure. A 403, a 429, a timeout, and other statuses such as 400, 401, or 500 are warnings, because many publishers block scripted requests. The command does not edit files.
+
+GitHub Actions runs it every Monday at 12:00 UTC, and you can start it by hand (`.github/workflows/check-sources.yml`). The job writes the same report to the step summary. It does not run on pull requests, and it does not open issues or push commits.
 
 ### Accessibility check
 

@@ -9,6 +9,7 @@ import {
   slugify,
   filterEntries,
   sortEntries,
+  latestSource,
 } from '../tracker/view.js';
 
 const dataPath = new URL('../tracker/data.json', import.meta.url);
@@ -200,4 +201,74 @@ test('filter and sort agree with the readiness groups in data.json', () => {
   const byName = sortEntries(D.entries, 'name').map((entry) => entry.system);
   assert.deepEqual(byName, [...byName].sort((a, b) => a.localeCompare(b)));
   assert.deepEqual(D.entries.map((entry) => entry.id), JSON.parse(fs.readFileSync(dataPath, 'utf8')).entries.map((entry) => entry.id));
+});
+
+test('latestSource uses the newest dated source and formats Mon YYYY', () => {
+  assert.equal(latestSource(null), null);
+  assert.equal(latestSource([]), null);
+  assert.equal(latestSource([{ date: 'nope' }, { date: '' }, { date: '2026-13' }, { date: '2026-02-31' }]), null);
+  assert.deepEqual(latestSource([{ date: '2024-02-29' }]), { label: 'Feb 2024', datetime: '2024-02-29' });
+  assert.deepEqual(
+    latestSource([
+      { date: '2004-10-15', label: 'old' },
+      { date: '2026', label: 'year' },
+    ]),
+    { label: '2026', datetime: '2026' },
+  );
+  assert.deepEqual(
+    latestSource([
+      { date: '2026', label: 'year' },
+      { date: '2026-07', label: 'month' },
+    ]),
+    { label: 'Jul 2026', datetime: '2026-07' },
+  );
+  assert.deepEqual(
+    latestSource([
+      { date: '2025-11', label: 'nov' },
+      { date: '2026-07-22', label: 'day' },
+      { date: '2024-01-02', label: 'old' },
+    ]),
+    { label: 'Jul 2026', datetime: '2026-07-22' },
+  );
+  assert.deepEqual(
+    latestSource([{ date: '2026-07' }, { date: '2026-07-22' }]),
+    { label: 'Jul 2026', datetime: '2026-07-22' },
+  );
+  assert.deepEqual(latestSource([{ date: '1999-01' }]), { label: 'Jan 1999', datetime: '1999-01' });
+  assert.deepEqual(latestSource([{ date: '2026-12-03' }]), { label: 'Dec 2026', datetime: '2026-12-03' });
+
+  const sources = [{ date: '2020-01-01', label: 'kept' }];
+  latestSource(sources);
+  assert.deepEqual(sources, [{ date: '2020-01-01', label: 'kept' }]);
+});
+
+test('search matches the latest source line and still ignores source urls', () => {
+  const levels = { 4: 'Approved, limited use' };
+  const entries = [
+    {
+      system: 'Heart',
+      type: 'Mechanical',
+      example: 'Pump',
+      status: 'Approved',
+      bottleneck: 'Power',
+      level: 4,
+      sources: [
+        { label: 'FDA', date: '2004-10-15', url: 'https://example.com/secret-token' },
+        { label: 'Trial', date: '2026-03', url: 'https://example.com/newer' },
+      ],
+    },
+  ];
+  assert.equal(filterEntries(entries, { q: 'mar 2026', level: 'all' }, levels).length, 1);
+  assert.equal(filterEntries(entries, { q: 'latest source', level: 'all' }, levels).length, 1);
+  assert.equal(filterEntries(entries, { q: 'oct 2004', level: 'all' }, levels).length, 0);
+  assert.equal(filterEntries(entries, { q: 'secret-token', level: 'all' }, levels).length, 0);
+});
+
+test('every system in data.json has a latest source label', () => {
+  for (const entry of D.entries) {
+    const latest = latestSource(entry.sources);
+    assert.ok(latest, entry.id);
+    assert.match(latest.label, /^(?:[A-Z][a-z]{2} \d{4}|\d{4})$/);
+    assert.match(latest.datetime, /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/);
+  }
 });
