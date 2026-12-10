@@ -10,6 +10,7 @@ import {
   filterEntries,
   sortEntries,
   latestSource,
+  readinessSummary,
 } from '../tracker/view.js';
 
 const dataPath = new URL('../tracker/data.json', import.meta.url);
@@ -262,6 +263,116 @@ test('search matches the latest source line and still ignores source urls', () =
   assert.equal(filterEntries(entries, { q: 'latest source', level: 'all' }, levels).length, 1);
   assert.equal(filterEntries(entries, { q: 'oct 2004', level: 'all' }, levels).length, 0);
   assert.equal(filterEntries(entries, { q: 'secret-token', level: 'all' }, levels).length, 0);
+});
+
+test('readiness summary counts every level and the groups sum to the entry count', () => {
+  const levels = {
+    0: 'Idea',
+    1: 'Lab / animal',
+    2: 'First human',
+    3: 'Human clinical trials',
+    4: 'Approved, limited use',
+    5: 'Routine clinical use',
+  };
+  const entries = [0, 0, 1, 2, 3, 3, 3, 4, 5, 5].map((level, index) => ({
+    system: `S${index}`,
+    level,
+  }));
+  const summary = readinessSummary(entries, levels);
+  assert.deepEqual(summary.byLevel.map((row) => row.level), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(summary.byLevel.map((row) => row.name), Object.values(levels));
+  assert.deepEqual(summary.byLevel.map((row) => row.count), [2, 1, 1, 3, 1, 2]);
+  assert.deepEqual(
+    summary.groups.map((group) => [group.level, group.name, group.range, group.count]),
+    [
+      ['4', 'Available now', '4–5', 3],
+      ['2', 'In humans, not approved', '2–3', 4],
+      ['0', 'Lab or idea', '0–1', 3],
+    ],
+  );
+  assert.equal(summary.groups.reduce((sum, group) => sum + group.count, 0), entries.length);
+  assert.equal(summary.byLevel.reduce((sum, row) => sum + row.count, 0), entries.length);
+  assert.equal(summary.counted, entries.length);
+  for (const group of summary.groups) {
+    assert.equal(filterEntries(entries, { level: group.level }, levels).length, group.count);
+  }
+  const snapshot = JSON.stringify(entries);
+  readinessSummary(entries, levels);
+  assert.equal(JSON.stringify(entries), snapshot);
+});
+
+test('readiness summary counts the full data set, not a search subset', () => {
+  const summary = readinessSummary(D.entries, D.levels);
+  assert.equal(summary.byLevel.length, 6);
+  for (const row of summary.byLevel) {
+    assert.equal(row.name, D.levels[String(row.level)]);
+    assert.equal(row.count, D.entries.filter((entry) => entry.level === row.level).length);
+  }
+  assert.equal(summary.groups.reduce((sum, group) => sum + group.count, 0), D.entries.length);
+  assert.equal(summary.counted, D.entries.length);
+  const searched = filterEntries(D.entries, { q: 'heart', level: 'all' }, D.levels);
+  assert.ok(searched.length < D.entries.length);
+  assert.equal(summary.counted, D.entries.length);
+  for (const group of summary.groups) {
+    assert.equal(
+      group.count,
+      filterEntries(D.entries, { level: group.level }, D.levels).length,
+    );
+  }
+});
+
+test('readiness summary handles empty data and ignores invalid levels', () => {
+  const levels = {
+    0: 'Idea',
+    1: 'Lab / animal',
+    2: 'First human',
+    3: 'Human clinical trials',
+    4: 'Approved, limited use',
+    5: 'Routine clinical use',
+  };
+  for (const entries of [[], null, undefined]) {
+    const summary = readinessSummary(entries, levels);
+    assert.deepEqual(summary.byLevel.map((row) => row.count), [0, 0, 0, 0, 0, 0]);
+    assert.equal(summary.counted, 0);
+    assert.equal(summary.groups.reduce((sum, group) => sum + group.count, 0), 0);
+  }
+  assert.equal(readinessSummary([{ level: 4 }, { level: 1 }], null).counted, 0);
+  assert.equal(readinessSummary([{ level: 4 }], {}).counted, 0);
+
+  // Same rejection as validate-data: not an integer, or not a key of levels.
+  const mixed = [
+    { level: 4 },
+    { level: 1 },
+    { level: 0 },
+    { level: 1.5 },
+    { level: '5' },
+    { level: '4' },
+    { level: 6 },
+    { level: 9 },
+    { level: -1 },
+    { level: null },
+    { level: undefined },
+    { level: Number.NaN },
+    { level: true },
+    {},
+    null,
+    'nope',
+  ];
+  const summary = readinessSummary(mixed, levels);
+  assert.deepEqual(summary.byLevel.map((row) => row.count), [1, 1, 0, 0, 1, 0]);
+  assert.equal(summary.counted, 3);
+  assert.equal(summary.groups.reduce((sum, group) => sum + group.count, 0), summary.counted);
+  assert.equal(summary.groups.find((group) => group.level === '4').count, 1);
+  assert.equal(summary.groups.find((group) => group.level === '2').count, 0);
+  assert.equal(summary.groups.find((group) => group.level === '0').count, 2);
+
+  const partial = { 0: 'Idea', 1: 'Lab / animal', 2: 'First human', 3: 'Trials', 5: 'Routine' };
+  const skipped = readinessSummary([{ level: 4 }, { level: 5 }, { level: 2 }], partial);
+  assert.equal(skipped.byLevel.find((row) => row.level === 4).count, 0);
+  assert.equal(skipped.byLevel.find((row) => row.level === 5).count, 1);
+  assert.equal(skipped.byLevel.find((row) => row.level === 2).count, 1);
+  assert.equal(skipped.counted, 2);
+  assert.equal(skipped.groups.reduce((sum, group) => sum + group.count, 0), skipped.counted);
 });
 
 test('every system in data.json has a latest source label', () => {

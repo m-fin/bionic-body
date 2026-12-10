@@ -7,7 +7,7 @@ Live site: https://m-fin.github.io/bionic-body/
 ## What's here
 
 - **[Deck](https://m-fin.github.io/bionic-body/deck/)** (`deck/index.html`): a slide deck making the case for longevity through replacement: fixing cells, bionic parts available today, what's coming next, and the people and projects pushing it forward.
-- **[Tracker](https://m-fin.github.io/bionic-body/tracker/)** (`tracker/`): rates 16 body systems from 0 to 5 on how close a real replacement is, from 0 (idea) to 5 (routine clinical use). Each entry lists an example device, its status, the main bottleneck, and dated sources. Each card shows a **Latest source** line with the month and year of its newest source, or just the year when that source has no month. You can sort, filter by readiness level, and search.
+- **[Tracker](https://m-fin.github.io/bionic-body/tracker/)** (`tracker/`): rates 16 body systems from 0 to 5 on how close a real replacement is, from 0 (idea) to 5 (routine clinical use). Each entry lists an example device, its status, the main bottleneck, and dated sources. Each card shows a **Latest source** line with the month and year of its newest source, or just the year when that source has no month. You can sort, filter by readiness level, and search. Above the cards, a readiness summary counts how many systems sit at each level (named from `data.json`) and in the three filter groups: available now (4–5), in humans, not approved (2–3), and lab or idea (0–1). Those counts always use the full data set. Activating a group applies that readiness filter, and activating the active group again clears it. The page address updates the same way as the Show menu. Printing hides the search and filter controls and the Copy link buttons, lists each source URL after its link text, and keeps a card from splitting across pages.
 
 The tracker data lives in `tracker/data.json`, so updating a score or adding a source is a one-file change. Run `node tests/validate-data.mjs` after editing it: it checks every entry has a 0–5 level, the card fields, and at least one dated https source. A source date has to be a real calendar date and not in the future, and the same URL cannot appear twice on one entry. CI runs that check, the view tests, and the source-check unit tests on pull requests. The network check stays off pull requests.
 
@@ -16,7 +16,7 @@ The tracker data lives in `tracker/data.json`, so updating a score or adding a s
 Search, the readiness filter, and sort live in the page address, so copying that address shares the view. The tracker writes them with `history.replaceState`, which keeps the address current without adding a history entry on every keystroke.
 
 - `q` is the search text.
-- `level` is the readiness filter: `4` for available now (levels 4–5), `2` for in humans but not approved (levels 2–3), or `0` for lab or idea (levels 0–1). A single score works too: `5` counts as `4`, `3` counts as `2`, and `1` counts as `0`. Anything else is ignored.
+- `level` is the readiness filter: `4` for available now (levels 4–5), `2` for in humans but not approved (levels 2–3), or `0` for lab or idea (levels 0–1). A single score works too: `5` counts as `4`, `3` counts as `2`, and `1` counts as `0`. Anything else is ignored. The summary's group controls set the same `level` values. Activating the group that is already selected removes `level` from the address.
 - `sort` is `level` (most ready first, the default), `level-asc` (least ready first), or `name` (A–Z).
 
 Example: [heart, available now, A–Z](https://m-fin.github.io/bionic-body/tracker/?q=heart&level=4&sort=name). A link like `?q=heart&level=3&sort=level` restores that search, the in-humans group (a score of 3 selects levels 2–3), and most-ready-first sort.
@@ -32,7 +32,7 @@ node tests/validate-data.mjs
 node --test tests/view.test.mjs tests/check-sources.test.mjs tests/validate-data.test.mjs
 ```
 
-`npm test` runs the same checks. `validate-data.mjs` checks `tracker/data.json`, including duplicate source URLs on one entry and source dates that are malformed or in the future. `view.test.mjs` checks shared-view query strings, slug uniqueness across `data.json`, filter/sort, and the Latest source line. `check-sources.test.mjs` checks URL collection and how a response is classified. CI runs these on pull requests (`.github/workflows/check-data.yml`).
+`npm test` runs the same checks. `validate-data.mjs` checks `tracker/data.json`, including duplicate source URLs on one entry and source dates that are malformed or in the future. `view.test.mjs` checks shared-view query strings, slug uniqueness across `data.json`, filter/sort, the Latest source line, and readiness counts (per level, group totals, empty data, and invalid levels). `check-sources.test.mjs` checks URL collection and how a response is classified. CI runs these on pull requests (`.github/workflows/check-data.yml`).
 
 ### Source links
 

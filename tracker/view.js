@@ -1,5 +1,5 @@
-// Pure tracker view logic: query string, slugs, filter, sort, and source freshness.
-// No DOM, so Node tests and the page share one implementation.
+// Pure tracker view logic: query string, slugs, filter, sort, source freshness,
+// and readiness counts. No DOM, so Node tests and the page share one implementation.
 
 const MAX_QUERY = 200;
 
@@ -175,4 +175,33 @@ export function sortEntries(entries, sort) {
     if (mode === 'level-asc') return a.level - b.level;
     return b.level - a.level;
   });
+}
+
+// Same rule as validate-data: a level counts only when it is an integer key of
+// the levels map. Scores outside 0–5 are not part of the summary.
+function isCountedLevel(level, levels) {
+  return Number.isInteger(level) && level >= 0 && level <= 5 && String(level) in (levels || {});
+}
+
+// Counts for the whole data set. Search and the readiness filter do not apply.
+export function readinessSummary(entries, levels = {}) {
+  const counts = [0, 0, 0, 0, 0, 0];
+  const list = Array.isArray(entries) ? entries : [];
+  for (const entry of list) {
+    const level = entry?.level;
+    if (!isCountedLevel(level, levels)) continue;
+    counts[level] += 1;
+  }
+  const byLevel = counts.map((count, level) => ({
+    level,
+    name: levels?.[String(level)] == null ? '' : String(levels[String(level)]),
+    count,
+  }));
+  const groups = [
+    { level: '4', name: 'Available now', range: '4–5', count: counts[4] + counts[5] },
+    { level: '2', name: 'In humans, not approved', range: '2–3', count: counts[2] + counts[3] },
+    { level: '0', name: 'Lab or idea', range: '0–1', count: counts[0] + counts[1] },
+  ];
+  const counted = counts.reduce((sum, count) => sum + count, 0);
+  return { byLevel, groups, counted };
 }

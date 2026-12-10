@@ -23,6 +23,13 @@
 <nav><a href="../">← Overview</a><a href="../deck/">The deck →</a><a href="https://x.com/matthew1">@matthew1 on X →</a></nav></header>
 <main><section class="meter"><div class="mhead"><h2>Body replaced</h2><b id="pct">–</b></div><div class="bar"><i id="fill"></i></div>
 <p class="method" id="method"></p></section>
+<section class="readiness" id="readiness" aria-labelledby="readiness-title" hidden>
+<h2 id="readiness-title">Readiness</h2>
+<p class="summary-note">Counts cover every tracked system, including cards hidden by search or by a readiness filter.</p>
+<div class="readiness-bar" id="readiness-bar" aria-hidden="true"></div>
+<ul class="levelchips" id="levelchips" role="list"></ul>
+<div class="groups" id="groups" role="group" aria-label="Filter by readiness group"></div>
+</section>
 <section class="controls"><label for="sort">Sort <select id="sort"><option value="level">Most ready first</option><option value="level-asc">Least ready first</option><option value="name">A–Z</option></select></label>
 <label for="filter">Show <select id="filter"><option value="all">All levels</option><option value="4">Available now (4–5)</option><option value="2">In humans, not approved (2–3)</option><option value="0">Lab or idea (0–1)</option></select></label>
 <label class="search" for="q">Search <input id="q" type="search" maxlength="200" placeholder="Parts or companies" autocomplete="off"></label></section>
