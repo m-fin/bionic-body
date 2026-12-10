@@ -1,4 +1,4 @@
-import { parseView, serializeView, slugify, filterEntries, sortEntries, latestSource } from './view.js';
+import { parseView, serializeView, slugify, filterEntries, sortEntries, latestSource, readinessSummary } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 let D;
@@ -33,7 +33,9 @@ function init() {
   $('q').value = view.q;
   $('filter').value = view.level;
   $('sort').value = view.sort;
+  paintReadiness();
   for (const id of ['sort', 'filter', 'q']) $(id).addEventListener('input', render);
+  $('groups').addEventListener('click', onGroupClick);
   $('cards').addEventListener('click', onCopyClick);
   window.addEventListener('hashchange', revealHash);
   revealHash();
@@ -43,10 +45,47 @@ function readView() {
   return { q: $('q').value, level: $('filter').value, sort: $('sort').value };
 }
 
+function paintReadiness() {
+  const summary = readinessSummary(D.entries, D.levels);
+  $('readiness-bar').innerHTML = summary.byLevel
+    .filter((row) => row.count > 0)
+    .map((row) => `<i class="lv${row.level}" style="flex:${row.count} 1 0"></i>`)
+    .join('');
+  $('levelchips').innerHTML = summary.byLevel
+    .map((row) => `<li role="listitem"><b>${row.count}</b><span>${row.level} · ${esc(row.name)}</span></li>`)
+    .join('');
+  $('groups').innerHTML = summary.groups
+    .map((group) => {
+      const systems = group.count === 1 ? 'system' : 'systems';
+      return `<button type="button" data-level="${group.level}" aria-pressed="false"><span class="mark" aria-hidden="true"></span><span class="glabel">${esc(group.name)} (${esc(group.range)})</span><b>${group.count}</b><span class="sr-only"> ${systems}</span></button>`;
+    })
+    .join('');
+  $('readiness').hidden = false;
+}
+
+function syncGroups() {
+  const root = $('groups');
+  if (!root) return;
+  const level = $('filter').value;
+  for (const button of root.querySelectorAll('button[data-level]')) {
+    button.setAttribute('aria-pressed', button.getAttribute('data-level') === level ? 'true' : 'false');
+  }
+}
+
+function onGroupClick(event) {
+  const button = event.target.closest('button[data-level]');
+  if (!button || !$('groups').contains(button)) return;
+  const level = button.getAttribute('data-level');
+  if (level !== '4' && level !== '2' && level !== '0') return;
+  $('filter').value = $('filter').value === level ? 'all' : level;
+  render();
+}
+
 function render() {
   const view = readView();
   const list = sortEntries(filterEntries(D.entries, view, D.levels), view.sort);
   $('cards').innerHTML = list.map(cardHtml).join('') || '<p>No matches.</p>';
+  syncGroups();
   syncUrl();
 }
 
