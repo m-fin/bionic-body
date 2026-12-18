@@ -323,6 +323,123 @@ async function checkDeck(page, origin) {
   return reports;
 }
 
+async function checkDeckOutline(page, origin) {
+  await page.goto(`${origin}/deck/#1`, { waitUntil: 'networkidle0' });
+  await page.waitForFunction(() => document.querySelector('#count')?.textContent.trim().startsWith('1 /'));
+  const total = await page.$$eval('.slide', (slides) => slides.length);
+  await page.click('#count');
+  await page.waitForFunction(() => {
+    const dialog = document.getElementById('outline');
+    const count = document.getElementById('count');
+    const active = document.activeElement;
+    return dialog && !dialog.hidden
+      && dialog.getAttribute('role') === 'dialog'
+      && dialog.getAttribute('aria-modal') === 'true'
+      && dialog.getAttribute('aria-label') === 'Slide outline'
+      && count?.getAttribute('aria-expanded') === 'true'
+      && active?.classList.contains('outline-item')
+      && active.getAttribute('aria-current') === 'true'
+      && active.getAttribute('data-index') === '0';
+  });
+  const violations = await runAxe(page);
+
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('f');
+  if (await page.evaluate(() => !!document.fullscreenElement)) {
+    await page.evaluate(() => document.exitFullscreen());
+    throw new Error('f toggled fullscreen while the outline was open');
+  }
+  const blocked = await page.evaluate(() => {
+    const before = document.getElementById('count').textContent.trim();
+    const hash = location.hash;
+    document.getElementById('deck').dispatchEvent(new MouseEvent('click', {
+      bubbles: true,
+      clientX: 8,
+      clientY: 200,
+    }));
+    const touch = (x) => new Touch({
+      identifier: 1,
+      target: document.body,
+      clientX: x,
+      clientY: 200,
+    });
+    document.dispatchEvent(new TouchEvent('touchstart', {
+      bubbles: true,
+      cancelable: true,
+      touches: [touch(300)],
+      changedTouches: [touch(300)],
+    }));
+    document.dispatchEvent(new TouchEvent('touchend', {
+      bubbles: true,
+      cancelable: true,
+      touches: [],
+      changedTouches: [touch(10)],
+    }));
+    return {
+      before,
+      after: document.getElementById('count').textContent.trim(),
+      hash,
+      hashAfter: location.hash,
+      open: !document.getElementById('outline').hidden,
+    };
+  });
+  if (blocked.after !== blocked.before || blocked.hashAfter !== blocked.hash || !blocked.open) {
+    throw new Error(`pointer input advanced the deck behind the outline (${blocked.before} -> ${blocked.after}, ${blocked.hash} -> ${blocked.hashAfter})`);
+  }
+
+  await page.keyboard.press('End');
+  await page.waitForFunction((last) => document.activeElement?.getAttribute('data-index') === String(last), {}, total - 1);
+  const stayed = await page.$eval('#count', (node) => node.textContent.trim());
+  if (stayed !== `1 / ${total}`) throw new Error(`outline let the deck advance to "${stayed}"`);
+  if (await page.$eval('#outline', (node) => node.hidden)) throw new Error('deck shortcut closed the outline');
+
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.getElementById('outline')?.hidden && document.activeElement?.id === 'count');
+
+  await page.keyboard.press('o');
+  await page.waitForFunction(() => !document.getElementById('outline')?.hidden && document.activeElement?.getAttribute('data-index') === '0');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-index') === '1');
+  const stillFirst = await page.$eval('#count', (node) => node.textContent.trim());
+  if (stillFirst !== `1 / ${total}`) throw new Error(`ArrowDown changed the slide to "${stillFirst}"`);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((count) => {
+    const label = document.getElementById('count');
+    return document.getElementById('outline')?.hidden
+      && label?.textContent.trim() === `2 / ${count}`
+      && document.activeElement?.id === 'count'
+      && location.hash === '#2';
+  }, {}, total);
+
+  await page.keyboard.press('g');
+  await page.waitForFunction(() => !document.getElementById('outline')?.hidden && document.activeElement?.getAttribute('aria-current') === 'true');
+  await page.click('#outline-close');
+  await page.waitForFunction(() => document.getElementById('outline')?.hidden && document.activeElement?.id === 'count');
+
+  await page.keyboard.press('g');
+  await page.waitForSelector('#outline:not([hidden]) .outline-item[data-index="5"]');
+  await page.click('.outline-item[data-index="5"]');
+  await page.waitForFunction((count) => {
+    const label = document.getElementById('count');
+    return document.getElementById('outline')?.hidden
+      && label?.textContent.trim() === `6 / ${count}`
+      && document.activeElement?.id === 'count'
+      && location.hash === '#6';
+  }, {}, total);
+
+  await page.keyboard.press('o');
+  await page.waitForSelector('#outline:not([hidden])');
+  await page.keyboard.press('Home');
+  await page.waitForFunction(() => document.activeElement?.getAttribute('data-index') === '0');
+  const stillSixth = await page.$eval('#count', (node) => node.textContent.trim());
+  if (stillSixth !== `6 / ${total}`) throw new Error(`Home changed the slide to "${stillSixth}"`);
+  await page.click('.outline-backdrop', { position: { x: 4, y: 4 } });
+  await page.waitForFunction(() => document.getElementById('outline')?.hidden && document.activeElement?.id === 'count');
+
+  return { name: 'deck slide outline', violations };
+}
+
 async function main() {
   const { server, origin } = await startServer();
   const executablePath = chromePath();
@@ -344,6 +461,7 @@ async function main() {
       const reports = [
         await checkHome(page, origin),
         ...(await checkDeck(page, origin)),
+        await checkDeckOutline(page, origin),
         await checkTracker(page, origin),
       ];
       for (const report of reports) {
