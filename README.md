@@ -6,10 +6,10 @@ Live site: https://m-fin.github.io/bionic-body/
 
 ## What's here
 
-- **[Deck](https://m-fin.github.io/bionic-body/deck/)** (`deck/index.html`): a slide deck making the case for longevity through replacement: fixing cells, bionic parts available today, what's coming next, and the people and projects pushing it forward.
+- **[Deck](https://m-fin.github.io/bionic-body/deck/)** (`deck/index.html`): a slide deck making the case for longevity through replacement: fixing cells, bionic parts available today, what's coming next, and the people and projects pushing it forward. The slide counter opens a list of every slide so you can jump straight to one. `G` or `O` opens that list too. `Esc` closes it.
 - **[Tracker](https://m-fin.github.io/bionic-body/tracker/)** (`tracker/`): rates 16 body systems from 0 to 5 on how close a real replacement is, from 0 (idea) to 5 (routine clinical use). Each entry lists an example device, its status, the main bottleneck, and dated sources. Each card shows a **Latest source** line with the month and year of its newest source, or just the year when that source has no month. You can sort, filter by readiness level, and search. Above the cards, a readiness summary counts how many systems sit at each level (named from `data.json`) and in the three filter groups: available now (4–5), in humans, not approved (2–3), and lab or idea (0–1). Those counts always use the full data set. Activating a group applies that readiness filter, and activating the active group again clears it. The page address updates the same way as the Show menu. Printing hides the search and filter controls and the Copy link buttons, lists each source URL after its link text, and keeps a card from splitting across pages.
 
-The tracker data lives in `tracker/data.json`, so updating a score or adding a source is a one-file change. Run `node tests/validate-data.mjs` after editing it: it checks every entry has a 0–5 level, the card fields, and at least one dated https source. A source date has to be a real calendar date and not in the future, and the same URL cannot appear twice on one entry. CI runs that check, the view tests, and the source-check unit tests on pull requests. The network check stays off pull requests.
+The tracker data lives in `tracker/data.json`, so updating a score or adding a source is a one-file change. Run `node tests/validate-data.mjs` after editing it: it checks every entry has a 0–5 level, the card fields, and at least one dated https source. A source date has to be a real calendar date and not in the future, and the same URL cannot appear twice on one entry. CI runs that check, the view tests, the source-check unit tests, and the deck outline tests on pull requests. The network check stays off pull requests.
 
 ## Sharing a view
 
@@ -29,10 +29,10 @@ Tracker data and view logic need no install. From the repo root:
 
 ```sh
 node tests/validate-data.mjs
-node --test tests/view.test.mjs tests/check-sources.test.mjs tests/validate-data.test.mjs
+node --test tests/view.test.mjs tests/check-sources.test.mjs tests/validate-data.test.mjs tests/deck.test.mjs
 ```
 
-`npm test` runs the same checks. `validate-data.mjs` checks `tracker/data.json`, including duplicate source URLs on one entry and source dates that are malformed or in the future. `view.test.mjs` checks shared-view query strings, slug uniqueness across `data.json`, filter/sort, the Latest source line, and readiness counts (per level, group totals, empty data, and invalid levels). `check-sources.test.mjs` checks URL collection and how a response is classified. CI runs these on pull requests (`.github/workflows/check-data.yml`).
+`npm test` runs the same checks. `validate-data.mjs` checks `tracker/data.json`, including duplicate source URLs on one entry and source dates that are malformed or in the future. `view.test.mjs` checks shared-view query strings, slug uniqueness across `data.json`, filter/sort, the Latest source line, and readiness counts (per level, group totals, empty data, and invalid levels). `check-sources.test.mjs` checks URL collection and how a response is classified. `deck.test.mjs` checks the slide outline: how each slide is named, and how the keyboard moves through that list before a slide is chosen. CI runs these on pull requests (`.github/workflows/check-data.yml`).
 
 ### Source links
 
@@ -55,7 +55,7 @@ npm ci
 npm run a11y
 ```
 
-That serves the repo on a local port and runs axe-core against the home page, every deck slide (arrow keys, Home, and End), and the tracker after `data.json` has loaded and the cards have rendered. It uses a desktop viewport and a narrow one, and fails on serious or critical violations. Text that sits on a gradient is also measured from the rendered pixels, because axe cannot score those backgrounds, along with the search placeholder color. CI runs this on pull requests and on pushes to `main` (`.github/workflows/a11y.yml`).
+That serves the repo on a local port and runs axe-core against the home page, every deck slide (arrow keys, Home, and End), the slide outline while it is open, and the tracker after `data.json` has loaded and the cards have rendered. It uses a desktop viewport and a narrow one, and fails on serious or critical violations. Text that sits on a gradient is also measured from the rendered pixels, because axe cannot score those backgrounds, along with the search placeholder color. CI runs this on pull requests and on pushes to `main` (`.github/workflows/a11y.yml`).
 
 ## Run it locally
 
