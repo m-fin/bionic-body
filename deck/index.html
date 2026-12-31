@@ -279,6 +279,12 @@ body.static #hint{display:none}
   #outline{display:none !important}
 }
 </style>
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#050505">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Bionic Body">
+<meta name="mobile-web-app-capable" content="yes">
+<script>if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('../sw.js').catch(()=>{}));</script>
 </head>
 <body data-hole="center">
 <div id="space"><div class="hole"><div class="disk"></div><div class="ring"></div><div class="core"></div></div></div>
