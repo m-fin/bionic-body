@@ -1,6 +1,7 @@
 // node tools/check-sources.mjs
 // Requests every source URL in tracker/data.json. Node built-ins only.
-// Exit 1 for hard failures (404, 410, DNS). 403, 429, and timeouts are warnings.
+// Exit 1 for hard failures (404, 410, DNS). 403, 429, timeouts, and bot-block
+// apology pages (for example FDA abuse-detection redirects) are warnings.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -49,10 +50,24 @@ function listOf(value, extra) {
   return items;
 }
 
+export function isBotBlockUrl(url) {
+  if (typeof url !== 'string' || !url.trim()) return false;
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname.toLowerCase();
+    return path.includes('/apology_objects/') || path.includes('abuse-detection');
+  } catch {
+    return /apology_objects|abuse-detection/i.test(url);
+  }
+}
+
 export function classifyProbe(probe = {}) {
   const status = Number.isInteger(probe.status) ? probe.status : null;
   const codes = new Set(listOf(probe.errorCode, probe.errorCodes));
   const names = new Set(listOf(probe.errorName, probe.errorNames));
+  if (isBotBlockUrl(probe.finalUrl) || isBotBlockUrl(probe.url)) {
+    return { kind: 'warning', reason: 'bot-block' };
+  }
   if (status == null) {
     if ([...codes].some((code) => DNS_CODES.has(code))) return { kind: 'broken', reason: 'dns' };
     if (names.has('TimeoutError') || names.has('AbortError') || [...codes].some((code) => TIMEOUT_CODES.has(code))) {

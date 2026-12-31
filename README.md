@@ -42,7 +42,7 @@ From the repo root:
 node tools/check-sources.mjs
 ```
 
-That requests every source URL in `tracker/data.json`. It tries HEAD, then GET when the server answers 405, 403, or 501, and follows redirects. The table marks each link OK, redirected, warning, or broken. The process exits with an error only for a hard failure: HTTP 404, HTTP 410, or a DNS failure. A 403, a 429, a timeout, and other statuses such as 400, 401, or 500 are warnings, because many publishers block scripted requests. The command does not edit files.
+That requests every source URL in `tracker/data.json`. It tries HEAD, then GET when the server answers 405, 403, or 501, and follows redirects. The table marks each link OK, redirected, warning, or broken. The process exits with an error only for a hard failure: HTTP 404, HTTP 410, or a DNS failure. A 403, a 429, a timeout, a bot-block apology page (such as FDA `abuse-detection-apology.html`), and other statuses such as 400, 401, or 500 are warnings, because many publishers block scripted requests. The command does not edit files.
 
 GitHub Actions runs it every Monday at 12:00 UTC, and you can start it by hand (`.github/workflows/check-sources.yml`). The job writes the same report to the step summary. It does not run on pull requests, and it does not open issues or push commits.
 
