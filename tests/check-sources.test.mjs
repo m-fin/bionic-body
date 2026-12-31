@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import {
   collectSources,
   classifyProbe,
+  isBotBlockUrl,
   shouldFallbackToGet,
   tallyResults,
   formatMarkdownReport,
@@ -55,6 +56,25 @@ test('classifyProbe separates hard failures from warnings', () => {
   assert.deepEqual(classifyProbe({ status: 302, redirected: true }), { kind: 'redirected', reason: '302' });
   assert.deepEqual(classifyProbe({ status: 404, redirected: true }), { kind: 'broken', reason: '404' });
   assert.deepEqual(classifyProbe({ status: 410 }), { kind: 'broken', reason: '410' });
+  assert.equal(isBotBlockUrl('https://www.fda.gov/apology_objects/abuse-detection-apology.html'), true);
+  assert.equal(isBotBlockUrl('https://www.fda.gov/news-events/press-announcements/fda-approves-first-acellular-tissue-engineered-vessel-treat-vascular-trauma-extremities'), false);
+  assert.deepEqual(
+    classifyProbe({
+      status: 404,
+      redirected: true,
+      url: 'https://www.fda.gov/news-events/press-announcements/example',
+      finalUrl: 'https://www.fda.gov/apology_objects/abuse-detection-apology.html',
+    }),
+    { kind: 'warning', reason: 'bot-block' },
+  );
+  assert.deepEqual(
+    classifyProbe({
+      status: 200,
+      redirected: true,
+      finalUrl: 'https://www.fda.gov/apology_objects/abuse-detection-apology.html',
+    }),
+    { kind: 'warning', reason: 'bot-block' },
+  );
   assert.deepEqual(classifyProbe({ status: 403 }), { kind: 'warning', reason: '403' });
   assert.deepEqual(classifyProbe({ status: 429 }), { kind: 'warning', reason: '429' });
   assert.deepEqual(classifyProbe({ status: 401 }), { kind: 'warning', reason: '401' });
@@ -160,6 +180,20 @@ test('probeUrl uses HEAD, falls back to GET on 405/403/501, and does not fetch o
   const missingProbe = await probeUrl('https://example.com/missing', { fetch: missing.fetchImpl, timeoutMs: 50 });
   assert.equal(missing.calls.length, 1);
   assert.equal(classifyProbe(missingProbe).kind, 'broken');
+
+  const apology = fakeFetch({
+    HEAD: {
+      status: 404,
+      redirected: true,
+      finalUrl: 'https://www.fda.gov/apology_objects/abuse-detection-apology.html',
+    },
+  });
+  const apologyProbe = await probeUrl(
+    'https://www.fda.gov/news-events/press-announcements/example',
+    { fetch: apology.fetchImpl, timeoutMs: 50 },
+  );
+  assert.equal(apologyProbe.finalUrl, 'https://www.fda.gov/apology_objects/abuse-detection-apology.html');
+  assert.deepEqual(classifyProbe(apologyProbe), { kind: 'warning', reason: 'bot-block' });
 
   const dns = fakeFetch({ HEAD: { throw: { code: 'ENOTFOUND' } } });
   const dnsProbe = await probeUrl('https://nope.invalid/x', { fetch: dns.fetchImpl, timeoutMs: 50 });
